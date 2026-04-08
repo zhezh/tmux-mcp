@@ -40,19 +40,19 @@ case "$cmd" in
     fi
     ;;
   list-sessions)
-    printf '%b' "${TMUX_STUB_LIST_SESSIONS:-%1\talpha\t1\t2\n%2\tbeta\t0\t1}"
+    printf '%b' "${TMUX_STUB_LIST_SESSIONS:-%1|||alpha|||1|||2\n%2|||beta|||0|||1}"
     ;;
   list-windows)
-    printf '%b' "${TMUX_STUB_LIST_WINDOWS:-@1\tfirst\t1\n@2\tsecond\t0}"
+    printf '%b' "${TMUX_STUB_LIST_WINDOWS:-@1|||first|||1\n@2|||second|||0}"
     ;;
   list-panes)
-    printf '%b' "${TMUX_STUB_LIST_PANES:-%1\tpane-one\t1\n%2\tpane-two\t0}"
+    printf '%b' "${TMUX_STUB_LIST_PANES:-%1|||pane-one|||1\n%2|||pane-two|||0}"
     ;;
   list-clients)
-    printf '%b' "${TMUX_STUB_LIST_CLIENTS:-/dev/ttys000\tclient0\talpha\t123\t1}"
+    printf '%b' "${TMUX_STUB_LIST_CLIENTS:-/dev/ttys000|||client0|||alpha|||123|||1}"
     ;;
   list-buffers)
-    printf '%b' "${TMUX_STUB_LIST_BUFFERS:-buffer0\t10\t1700000000}"
+    printf '%b' "${TMUX_STUB_LIST_BUFFERS:-buffer0|||10|||1700000000}"
     ;;
   show-buffer)
     printf '%b' "${TMUX_STUB_SHOW_BUFFER:-stub-buffer}"
@@ -89,19 +89,19 @@ case "$cmd" in
     fi
     ;;
   display-message)
-    printf '%b' "${TMUX_STUB_CURRENT_SESSION_OUTPUT:-%1\talpha\t1\t2}"
+    printf '%b' "${TMUX_STUB_CURRENT_SESSION_OUTPUT:-%1|||alpha|||1|||2}"
     ;;
   new-session)
-    printf '%b' "${TMUX_STUB_NEW_SESSION_OUTPUT:-%9\tnew-session\t0\t1}"
+    printf '%b' "${TMUX_STUB_NEW_SESSION_OUTPUT:-%9|||new-session|||0|||1}"
     ;;
   new-window)
-    printf '%b' "${TMUX_STUB_NEW_WINDOW_OUTPUT:-@9\tnew-window\t1}"
+    printf '%b' "${TMUX_STUB_NEW_WINDOW_OUTPUT:-@9|||new-window|||1}"
     ;;
   split-window)
-    printf '%b' "${TMUX_STUB_SPLIT_WINDOW_OUTPUT:-%3\tnew-pane\t1\t@1}"
+    printf '%b' "${TMUX_STUB_SPLIT_WINDOW_OUTPUT:-%3|||new-pane|||1|||@1}"
     ;;
   break-pane)
-    printf '%b' "${TMUX_STUB_BREAK_PANE_OUTPUT:-@9\tbroken\t1\t%1}"
+    printf '%b' "${TMUX_STUB_BREAK_PANE_OUTPUT:-@9|||broken|||1|||%1}"
     ;;
   send-keys)
     if [ -n "${TMUX_STUB_SEND_KEYS_LOG:-}" ]; then

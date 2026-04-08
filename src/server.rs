@@ -3802,7 +3802,7 @@ mod tests {
         let mut stub = TmuxStub::new();
         stub.set_var(
             "TMUX_STUB_CURRENT_SESSION_OUTPUT",
-            "%1\t@1\t%1\t1\tpane-one\t/Users\tbash\t80\t24\t1234\t0",
+            "%1|||@1|||%1|||1|||pane-one|||/Users|||bash|||80|||24|||1234|||0",
         );
         let server = server_with_policy("[security]\nallowed_sessions = [\"%1\"]\n");
 
@@ -3827,7 +3827,7 @@ mod tests {
         let mut stub = TmuxStub::new();
         stub.set_var(
             "TMUX_STUB_CURRENT_SESSION_OUTPUT",
-            "%1\t@1\t%1\t1\tpane-one\t/Users\tbash\t80\t24\t1234\t0",
+            "%1|||@1|||%1|||1|||pane-one|||/Users|||bash|||80|||24|||1234|||0",
         );
         let server = server_with_policy("[security]\nallowed_sessions = [\"%2\"]\n");
 
@@ -3853,7 +3853,7 @@ mod tests {
         let mut stub = TmuxStub::new();
         stub.set_var(
             "TMUX_STUB_CURRENT_SESSION_OUTPUT",
-            "@1\tfirst\t%1\t1\teven-horizontal\t2\t80\t24\t0\t%1",
+            "@1|||first|||%1|||1|||even-horizontal|||2|||80|||24|||0|||%1",
         );
         let server = server_with_policy("[security]\nallowed_sessions = [\"%2\"]\n");
 

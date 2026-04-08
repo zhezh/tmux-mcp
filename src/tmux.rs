@@ -26,6 +26,11 @@ const APPEND_INLINE_MAX_BYTES: u64 = 262_144;
 const PARALLEL_BUFFER_THRESHOLD: usize = 10;
 const FUZZY_MAX_LINE_BYTES: usize = 4_096;
 
+/// Field separator for tmux `-F` format strings.
+/// Real tab characters (0x09) are mangled by tmux >= 3.6, so we use a
+/// printable multi-char delimiter that is extremely unlikely in field values.
+pub(crate) const FIELD_SEP: &str = "|||";
+
 static TMUX_SEMAPHORE: Lazy<Semaphore> = Lazy::new(|| Semaphore::new(TMUX_MAX_CONCURRENCY));
 
 #[derive(Clone)]
@@ -293,7 +298,7 @@ pub async fn is_tmux_running() -> Result<bool> {
     }
 }
 
-/// Parse `list-sessions -F '#{session_id}\t#{session_name}\t#{?session_attached,1,0}\t#{session_windows}'`
+/// Parse `list-sessions` format output (fields separated by `FIELD_SEP`).
 pub fn parse_sessions(output: &str) -> Vec<Session> {
     if output.is_empty() {
         return Vec::new();
@@ -302,7 +307,7 @@ pub fn parse_sessions(output: &str) -> Vec<Session> {
     output
         .lines()
         .filter_map(|line| {
-            let parts: Vec<&str> = line.split('\t').collect();
+            let parts: Vec<&str> = line.split(FIELD_SEP).collect();
             if parts.len() >= 4 {
                 Some(Session {
                     id: parts[0].to_string(),
@@ -317,7 +322,7 @@ pub fn parse_sessions(output: &str) -> Vec<Session> {
         .collect()
 }
 
-/// Parse `list-windows -F '#{window_id}\t#{window_name}\t#{?window_active,1,0}'`
+/// Parse `list-windows` format output (fields separated by `FIELD_SEP`).
 pub fn parse_windows(output: &str, session_id: &str) -> Vec<Window> {
     if output.is_empty() {
         return Vec::new();
@@ -326,7 +331,7 @@ pub fn parse_windows(output: &str, session_id: &str) -> Vec<Window> {
     output
         .lines()
         .filter_map(|line| {
-            let parts: Vec<&str> = line.split('\t').collect();
+            let parts: Vec<&str> = line.split(FIELD_SEP).collect();
             if parts.len() >= 3 {
                 Some(Window {
                     id: parts[0].to_string(),
@@ -341,7 +346,7 @@ pub fn parse_windows(output: &str, session_id: &str) -> Vec<Window> {
         .collect()
 }
 
-/// Parse `list-panes -F '#{pane_id}\t#{pane_title}\t#{?pane_active,1,0}'`
+/// Parse `list-panes` format output (fields separated by `FIELD_SEP`).
 pub fn parse_panes(output: &str, window_id: &str) -> Vec<Pane> {
     if output.is_empty() {
         return Vec::new();
@@ -350,7 +355,7 @@ pub fn parse_panes(output: &str, window_id: &str) -> Vec<Pane> {
     output
         .lines()
         .filter_map(|line| {
-            let parts: Vec<&str> = line.split('\t').collect();
+            let parts: Vec<&str> = line.split(FIELD_SEP).collect();
             if parts.len() >= 3 {
                 Some(Pane {
                     id: parts[0].to_string(),
@@ -365,7 +370,7 @@ pub fn parse_panes(output: &str, window_id: &str) -> Vec<Pane> {
         .collect()
 }
 
-/// Parse `list-clients -F '#{client_tty}\t#{client_name}\t#{client_session}\t#{client_pid}\t#{?client_attached,1,0}'`
+/// Parse `list-clients` format output (fields separated by `FIELD_SEP`).
 pub fn parse_clients(output: &str) -> Vec<ClientInfo> {
     if output.is_empty() {
         return Vec::new();
@@ -374,7 +379,7 @@ pub fn parse_clients(output: &str) -> Vec<ClientInfo> {
     output
         .lines()
         .filter_map(|line| {
-            let parts: Vec<&str> = line.split('\t').collect();
+            let parts: Vec<&str> = line.split(FIELD_SEP).collect();
             if parts.len() >= 5 {
                 Some(ClientInfo {
                     tty: parts[0].to_string(),
@@ -390,7 +395,7 @@ pub fn parse_clients(output: &str) -> Vec<ClientInfo> {
         .collect()
 }
 
-/// Parse `list-buffers -F '#{buffer_name}\t#{buffer_size}\t#{buffer_created}'`
+/// Parse `list-buffers` format output (fields separated by `FIELD_SEP`).
 pub fn parse_buffers(output: &str) -> Vec<BufferInfo> {
     if output.is_empty() {
         return Vec::new();
@@ -400,7 +405,7 @@ pub fn parse_buffers(output: &str) -> Vec<BufferInfo> {
         .lines()
         .enumerate()
         .filter_map(|(idx, line)| {
-            let parts: Vec<&str> = line.split('\t').collect();
+            let parts: Vec<&str> = line.split(FIELD_SEP).collect();
             if parts.len() >= 3 {
                 let size_u64: u64 = parts[1].parse().unwrap_or(0);
                 let size = std::cmp::min(size_u64, u32::MAX as u64) as u32;
@@ -420,7 +425,7 @@ pub fn parse_buffers(output: &str) -> Vec<BufferInfo> {
 
 /// List all tmux sessions.
 pub async fn list_sessions(socket: Option<&str>) -> Result<Vec<Session>> {
-    let format = "#{session_id}\t#{session_name}\t#{?session_attached,1,0}\t#{session_windows}";
+    let format = "#{session_id}|||#{session_name}|||#{?session_attached,1,0}|||#{session_windows}";
     let output = execute_tmux_with_socket(&["list-sessions", "-F", format], socket).await?;
     Ok(parse_sessions(&output))
 }
@@ -433,7 +438,7 @@ pub async fn find_session_by_name(name: &str, socket: Option<&str>) -> Result<Op
 
 /// List windows in a session.
 pub async fn list_windows(session_id: &str, socket: Option<&str>) -> Result<Vec<Window>> {
-    let format = "#{window_id}\t#{window_name}\t#{?window_active,1,0}";
+    let format = "#{window_id}|||#{window_name}|||#{?window_active,1,0}";
     let output =
         execute_tmux_with_socket(&["list-windows", "-t", session_id, "-F", format], socket).await?;
     Ok(parse_windows(&output, session_id))
@@ -441,7 +446,7 @@ pub async fn list_windows(session_id: &str, socket: Option<&str>) -> Result<Vec<
 
 /// List panes in a window.
 pub async fn list_panes(window_id: &str, socket: Option<&str>) -> Result<Vec<Pane>> {
-    let format = "#{pane_id}\t#{pane_title}\t#{?pane_active,1,0}";
+    let format = "#{pane_id}|||#{pane_title}|||#{?pane_active,1,0}";
     let output =
         execute_tmux_with_socket(&["list-panes", "-t", window_id, "-F", format], socket).await?;
     Ok(parse_panes(&output, window_id))
@@ -496,7 +501,7 @@ pub async fn capture_pane(
 /// List connected tmux clients.
 pub async fn list_clients(socket: Option<&str>) -> Result<Vec<ClientInfo>> {
     let format =
-        "#{client_tty}\t#{client_name}\t#{client_session}\t#{client_pid}\t#{?client_attached,1,0}";
+        "#{client_tty}|||#{client_name}|||#{client_session}|||#{client_pid}|||#{?client_attached,1,0}";
     match execute_tmux_with_socket(&["list-clients", "-F", format], socket).await {
         Ok(output) => Ok(parse_clients(&output)),
         Err(Error::Tmux { ref message }) if message.contains("no clients") => Ok(Vec::new()),
@@ -512,7 +517,7 @@ pub async fn detach_client(client_tty: &str, socket: Option<&str>) -> Result<()>
 
 /// List tmux paste buffers.
 pub async fn list_buffers(socket: Option<&str>) -> Result<Vec<BufferInfo>> {
-    let format = "#{buffer_name}\t#{buffer_size}\t#{buffer_created}";
+    let format = "#{buffer_name}|||#{buffer_size}|||#{buffer_created}";
     match execute_tmux_with_socket(&["list-buffers", "-F", format], socket).await {
         Ok(output) => Ok(parse_buffers(&output)),
         Err(Error::Tmux { ref message }) if message.contains("no buffers") => Ok(Vec::new()),
@@ -1643,10 +1648,10 @@ pub async fn subsearch_buffer(
 
 /// Get detailed info about a pane.
 pub async fn pane_info(pane_id: &str, socket: Option<&str>) -> Result<PaneInfo> {
-    let format = "#{pane_id}\t#{window_id}\t#{session_id}\t#{?pane_active,1,0}\t#{pane_title}\t#{pane_current_path}\t#{pane_current_command}\t#{pane_width}\t#{pane_height}\t#{pane_pid}\t#{?pane_in_mode,1,0}";
+    let format = "#{pane_id}|||#{window_id}|||#{session_id}|||#{?pane_active,1,0}|||#{pane_title}|||#{pane_current_path}|||#{pane_current_command}|||#{pane_width}|||#{pane_height}|||#{pane_pid}|||#{?pane_in_mode,1,0}";
     let output =
         execute_tmux_with_socket(&["display-message", "-p", "-t", pane_id, format], socket).await?;
-    let parts: Vec<&str> = output.split('\t').collect();
+    let parts: Vec<&str> = output.split(FIELD_SEP).collect();
     if parts.len() >= 11 {
         Ok(PaneInfo {
             id: parts[0].to_string(),
@@ -1670,11 +1675,11 @@ pub async fn pane_info(pane_id: &str, socket: Option<&str>) -> Result<PaneInfo> 
 
 /// Get detailed info about a window.
 pub async fn window_info(window_id: &str, socket: Option<&str>) -> Result<WindowInfo> {
-    let format = "#{window_id}\t#{window_name}\t#{session_id}\t#{?window_active,1,0}\t#{window_layout}\t#{window_panes}\t#{window_width}\t#{window_height}\t#{window_zoomed_flag}\t#{pane_id}";
+    let format = "#{window_id}|||#{window_name}|||#{session_id}|||#{?window_active,1,0}|||#{window_layout}|||#{window_panes}|||#{window_width}|||#{window_height}|||#{window_zoomed_flag}|||#{pane_id}";
     let output =
         execute_tmux_with_socket(&["display-message", "-p", "-t", window_id, format], socket)
             .await?;
-    let parts: Vec<&str> = output.split('\t').collect();
+    let parts: Vec<&str> = output.split(FIELD_SEP).collect();
     if parts.len() >= 10 {
         Ok(WindowInfo {
             id: parts[0].to_string(),
@@ -1697,14 +1702,14 @@ pub async fn window_info(window_id: &str, socket: Option<&str>) -> Result<Window
 
 /// Create a new tmux session.
 pub async fn create_session(name: &str, socket: Option<&str>) -> Result<Session> {
-    let format = "#{session_id}\t#{session_name}\t#{?session_attached,1,0}\t#{session_windows}";
+    let format = "#{session_id}|||#{session_name}|||#{?session_attached,1,0}|||#{session_windows}";
     let output = execute_tmux_with_socket(
         &["new-session", "-d", "-P", "-F", format, "-s", name],
         socket,
     )
     .await?;
 
-    let parts: Vec<&str> = output.split('\t').collect();
+    let parts: Vec<&str> = output.split(FIELD_SEP).collect();
     if parts.len() >= 4 {
         Ok(Session {
             id: parts[0].to_string(),
@@ -1721,7 +1726,7 @@ pub async fn create_session(name: &str, socket: Option<&str>) -> Result<Session>
 
 /// Create a new window in a session.
 pub async fn create_window(session_id: &str, name: &str, socket: Option<&str>) -> Result<Window> {
-    let format = "#{window_id}\t#{window_name}\t#{?window_active,1,0}";
+    let format = "#{window_id}|||#{window_name}|||#{?window_active,1,0}";
     let output = execute_tmux_with_socket(
         &[
             "new-window",
@@ -1737,7 +1742,7 @@ pub async fn create_window(session_id: &str, name: &str, socket: Option<&str>) -
     )
     .await?;
 
-    let parts: Vec<&str> = output.split('\t').collect();
+    let parts: Vec<&str> = output.split(FIELD_SEP).collect();
     if parts.len() >= 3 {
         Ok(Window {
             id: parts[0].to_string(),
@@ -1764,7 +1769,7 @@ pub async fn split_pane(
         _ => "-v",
     };
 
-    let format = "#{pane_id}\t#{pane_title}\t#{?pane_active,1,0}\t#{window_id}";
+    let format = "#{pane_id}|||#{pane_title}|||#{?pane_active,1,0}|||#{window_id}";
     let mut args = vec!["split-window", "-P", "-F", format, dir_flag, "-t", pane_id];
 
     let size_str;
@@ -1778,7 +1783,7 @@ pub async fn split_pane(
 
     let output = execute_tmux_with_socket(&args, socket).await?;
 
-    let parts: Vec<&str> = output.split('\t').collect();
+    let parts: Vec<&str> = output.split(FIELD_SEP).collect();
     if parts.len() >= 4 {
         Ok(Pane {
             id: parts[0].to_string(),
@@ -1852,7 +1857,7 @@ fn chunk_literal_payload(keys: &str) -> Vec<String> {
 
 /// Get the current session (the one the client is attached to).
 pub async fn get_current_session(socket: Option<&str>) -> Result<Session> {
-    let format = "#{session_id}\t#{session_name}\t#{?session_attached,1,0}\t#{session_windows}";
+    let format = "#{session_id}|||#{session_name}|||#{?session_attached,1,0}|||#{session_windows}";
     let output = execute_tmux_with_socket(&["display-message", "-p", format], socket).await?;
 
     let sessions = parse_sessions(&output);
@@ -1954,14 +1959,14 @@ pub async fn join_pane(
 
 /// Break a pane out into its own window.
 pub async fn break_pane(pane_id: &str, name: Option<&str>, socket: Option<&str>) -> Result<Window> {
-    let format = "#{window_id}\t#{window_name}\t#{?window_active,1,0}\t#{session_id}";
+    let format = "#{window_id}|||#{window_name}|||#{?window_active,1,0}|||#{session_id}";
     let mut args = vec!["break-pane", "-P", "-F", format, "-s", pane_id];
     if let Some(name) = name {
         args.push("-n");
         args.push(name);
     }
     let output = execute_tmux_with_socket(&args, socket).await?;
-    let parts: Vec<&str> = output.split('\t').collect();
+    let parts: Vec<&str> = output.split(FIELD_SEP).collect();
     if parts.len() >= 4 {
         Ok(Window {
             id: parts[0].to_string(),
@@ -2043,14 +2048,14 @@ mod tests {
 
     #[rstest]
     #[case(
-        "$0\tmain\t1\t3\n$1\tdev\t0\t2",
+        "$0|||main|||1|||3\n$1|||dev|||0|||2",
         vec![
             Session { id: "$0".into(), name: "main".into(), attached: true, windows: 3 },
             Session { id: "$1".into(), name: "dev".into(), attached: false, windows: 2 },
         ]
     )]
     #[case(
-        "$5\twork\t1\t1",
+        "$5|||work|||1|||1",
         vec![
             Session { id: "$5".into(), name: "work".into(), attached: true, windows: 1 },
         ]
@@ -2063,7 +2068,7 @@ mod tests {
 
     #[test]
     fn test_parse_sessions_skips_malformed_lines() {
-        let input = "$0\tmain\t1\t2\ninvalid-line\n$1\tdev\t0\t1";
+        let input = "$0|||main|||1|||2\ninvalid-line\n$1|||dev|||0|||1";
         let result = parse_sessions(input);
         assert_eq!(result.len(), 2);
         assert_eq!(result[0].name, "main");
@@ -2072,7 +2077,7 @@ mod tests {
 
     #[rstest]
     #[case(
-        "@0\tzsh\t1\n@1\tvim\t0",
+        "@0|||zsh|||1\n@1|||vim|||0",
         "$0",
         vec![
             Window { id: "@0".into(), name: "zsh".into(), active: true, session_id: "$0".into() },
@@ -2080,7 +2085,7 @@ mod tests {
         ]
     )]
     #[case(
-        "@5\teditor\t0",
+        "@5|||editor|||0",
         "$2",
         vec![
             Window { id: "@5".into(), name: "editor".into(), active: false, session_id: "$2".into() },
@@ -2098,7 +2103,7 @@ mod tests {
 
     #[test]
     fn test_parse_windows_skips_malformed_lines() {
-        let input = "@0\tzsh\t1\nbad-line\n@1\tvim\t0";
+        let input = "@0|||zsh|||1\nbad-line\n@1|||vim|||0";
         let result = parse_windows(input, "$0");
         assert_eq!(result.len(), 2);
         assert_eq!(result[0].name, "zsh");
@@ -2107,7 +2112,7 @@ mod tests {
 
     #[rstest]
     #[case(
-        "%0\tbash\t1\n%1\thtop\t0",
+        "%0|||bash|||1\n%1|||htop|||0",
         "@0",
         vec![
             Pane { id: "%0".into(), title: "bash".into(), active: true, window_id: "@0".into() },
@@ -2115,7 +2120,7 @@ mod tests {
         ]
     )]
     #[case(
-        "%10\tvim\t1",
+        "%10|||vim|||1",
         "@5",
         vec![
             Pane { id: "%10".into(), title: "vim".into(), active: true, window_id: "@5".into() },
@@ -2173,7 +2178,7 @@ mod tests {
 
     #[test]
     fn test_parse_panes_skips_malformed_lines() {
-        let input = "%0\tbash\t1\nbad-line\n%1\thtop\t0";
+        let input = "%0|||bash|||1\nbad-line\n%1|||htop|||0";
         let result = parse_panes(input, "@0");
         assert_eq!(result.len(), 2);
         assert_eq!(result[0].title, "bash");
@@ -2182,7 +2187,7 @@ mod tests {
 
     #[rstest]
     #[case(
-        "buffer0\t10\t1700000000\nbuffer1\t5\t1700000100",
+        "buffer0|||10|||1700000000\nbuffer1|||5|||1700000100",
         vec![
             BufferInfo { name: "buffer0".into(), size: 10, size_bytes: 10, order_index: 0, created: Some(1700000000) },
             BufferInfo { name: "buffer1".into(), size: 5, size_bytes: 5, order_index: 1, created: Some(1700000100) },
@@ -2195,7 +2200,7 @@ mod tests {
     }
 
     #[rstest]
-    #[case("$0\tmy:session:with:colons\t1\t2", vec![
+    #[case("$0|||my:session:with:colons|||1|||2", vec![
         Session { id: "$0".into(), name: "my:session:with:colons".into(), attached: true, windows: 2 },
     ])]
     fn test_parse_sessions_with_colons_in_name(
@@ -2207,7 +2212,7 @@ mod tests {
     }
 
     #[rstest]
-    #[case("@0\twindow:with:colons\t1", "$0", vec![
+    #[case("@0|||window:with:colons|||1", "$0", vec![
         Window { id: "@0".into(), name: "window:with:colons".into(), active: true, session_id: "$0".into() },
     ])]
     fn test_parse_windows_with_colons(
@@ -2502,7 +2507,7 @@ mod tests {
     #[tokio::test]
     async fn search_buffers_streaming_uses_scan_window() {
         let mut stub = TmuxStub::new();
-        stub.set_var("TMUX_STUB_LIST_BUFFERS", "buffer0\t15\t0");
+        stub.set_var("TMUX_STUB_LIST_BUFFERS", "buffer0|||15|||0");
         stub.set_var("TMUX_STUB_SHOW_BUFFER", "aaaaabbbbbccccc");
 
         let result = search_buffers(
